@@ -313,6 +313,7 @@ pub(crate) mod test_input {
             test_mode: None,
             card: None,
             region: Some("JPN".into()),
+            matching_pool: None,
             play_count: 0,
             last_played: None,
             added_at: 0,

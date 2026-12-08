@@ -305,6 +305,7 @@ impl Launcher {
                         test_mode: None,
                         card: None,
                         region: None,
+                        matching_pool: None,
                         play_count: 0,
                         last_played: None,
                         added_at: now_secs(),

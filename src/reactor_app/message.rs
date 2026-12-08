@@ -129,6 +129,7 @@ pub enum Message {
     LangSelected(Option<usize>),
 
     GameRegionSelected(usize, Option<usize>),
+    GameMatchPoolSelected(usize, Option<usize>),
     KeychipChanged(String),
     SkipReaderInitToggled(bool),
     AutoInsertCardToggled(bool),

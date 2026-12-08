@@ -94,6 +94,9 @@ pub struct GameRecord {
 
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<String>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matching_pool: Option<String>,
     pub play_count: u32,
     pub last_played: Option<u64>,
     pub added_at: u64,

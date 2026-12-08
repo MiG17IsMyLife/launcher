@@ -10,6 +10,32 @@ const INI_NAME: &str = "initialD.ini";
 
 const NEWS_PORT: u16 = 8086;
 
+pub const MATCH_POOL_CHN: &str = "matching-cn.arcadehub.xyz";
+pub const MATCH_POOL_OTHER: &str = "matching-tw.arcadehub.xyz";
+
+/// The hosts offered by the match pool setting: the stored value and the text key of its
+/// label.
+pub const MATCH_POOLS: &[(&str, &str)] = &[
+    ("chn", "page_games.match_pool_chn"),
+    ("other", "page_games.match_pool_other"),
+];
+
+/// The pool to patch in: an explicit choice, or else the language's default
+/// (Chinese picks the CHN pool, any other language the other one).
+pub fn matching_pool_host(pool: Option<&str>, lang: &str) -> &'static str {
+    match pool {
+        Some("chn") => MATCH_POOL_CHN,
+        Some("other") => MATCH_POOL_OTHER,
+        _ => {
+            if lang.starts_with("zh") {
+                MATCH_POOL_CHN
+            } else {
+                MATCH_POOL_OTHER
+            }
+        }
+    }
+}
+
 fn host_or_default(host: &str) -> &str {
     let h = host.trim();
     if h.is_empty() {
@@ -19,7 +45,7 @@ fn host_or_default(host: &str) -> &str {
     }
 }
 
-#[cfg(test)]
+/// Whether `game_id` is one of D4–D7, whose `initialD.ini` has the match pool.
 pub fn supports(game_id: Option<&str>) -> bool {
     game_id.and_then(idas_version).is_some()
 }
@@ -40,10 +66,16 @@ pub fn patch_for(record: &GameRecord, host: &str) -> Result<bool, String> {
     let game_id = db::lookup_record(record)
         .and_then(|m| m.game_id.clone())
         .or_else(|| record.game_id.clone());
-    patch_game_ini(&super::game_dir_of(record), game_id.as_deref(), host)
+    let pool = matching_pool_host(record.matching_pool.as_deref(), &crate::i18n::current().locale());
+    patch_game_ini(&super::game_dir_of(record), game_id.as_deref(), host, pool)
 }
 
-pub fn patch_game_ini(game_dir: &Path, game_id: Option<&str>, host: &str) -> Result<bool, String> {
+pub fn patch_game_ini(
+    game_dir: &Path,
+    game_id: Option<&str>,
+    host: &str,
+    pool: &str,
+) -> Result<bool, String> {
     let Some(idas) = game_id.and_then(idas_version) else {
         return Ok(false);
     };
@@ -54,7 +86,7 @@ pub fn patch_game_ini(game_dir: &Path, game_id: Option<&str>, host: &str) -> Res
         Ok(b) => b,
         Err(_) => return Ok(false),
     };
-    let out = patch_bytes(&src, idas, host);
+    let out = patch_bytes(&src, idas, host, pool);
     if out == src {
         return Ok(false);
     }
@@ -79,7 +111,7 @@ fn find_ini(game_dir: &Path) -> Option<PathBuf> {
     None
 }
 
-pub fn patch_bytes(src: &[u8], idas: u8, host: &str) -> Vec<u8> {
+pub fn patch_bytes(src: &[u8], idas: u8, host: &str, pool: &str) -> Vec<u8> {
     let host = host_or_default(host);
     let url = format!("http://{host}:{NEWS_PORT}/idas{idas}/news/news50.txt");
     let mut out = Vec::with_capacity(src.len());
@@ -89,7 +121,7 @@ pub fn patch_bytes(src: &[u8], idas: u8, host: &str) -> Vec<u8> {
         let nl = src[i..].iter().position(|b| *b == b'\n').map(|p| i + p);
         let line_end = nl.unwrap_or(src.len());
         let line = &src[i..line_end];
-        out.extend_from_slice(&patch_line(line, idas, host, &url));
+        out.extend_from_slice(&patch_line(line, idas, host, pool, &url));
         match nl {
             Some(n) => {
                 out.push(b'\n');
@@ -101,7 +133,7 @@ pub fn patch_bytes(src: &[u8], idas: u8, host: &str) -> Vec<u8> {
     out
 }
 
-fn patch_line(line: &[u8], idas: u8, host: &str, url: &str) -> Vec<u8> {
+fn patch_line(line: &[u8], idas: u8, host: &str, pool: &str, url: &str) -> Vec<u8> {
     let cr = line.last() == Some(&b'\r');
     let content: &[u8] = if cr { &line[..line.len() - 1] } else { line };
 
@@ -122,7 +154,7 @@ fn patch_line(line: &[u8], idas: u8, host: &str, url: &str) -> Vec<u8> {
         Ok(s) => s,
         Err(_) => return line.to_vec(),
     };
-    match new_value(key_str, idas, host, url) {
+    match new_value(key_str, idas, host, pool, url) {
         Some(v) => {
 
             let mut o = Vec::with_capacity(content.len());
@@ -138,12 +170,16 @@ fn patch_line(line: &[u8], idas: u8, host: &str, url: &str) -> Vec<u8> {
     }
 }
 
-fn new_value(key: &str, idas: u8, host: &str, url: &str) -> Option<String> {
+fn new_value(key: &str, idas: u8, host: &str, pool: &str, url: &str) -> Option<String> {
     if key.starts_with("TAG_MATCH_SERVER_PORT_UDP_SEND") {
         Some("12353".to_string())
     } else if key.starts_with("TAG_MATCH_SERVER_PORT_UDP_RECV") {
         Some("12354".to_string())
-    } else if key.contains("SERVER_ADDR") {
+    } else if key.starts_with("MATCH_SERVER_ADDR") {
+        Some(pool.to_string())
+    } else if (!key.starts_with("STORE_SERVER_ADDR") && key.contains("SERVER_ADDR"))
+        || (key.starts_with("ECHO_SERVER") && key.ends_with("_ADDR"))
+    {
 
         Some(host.to_string())
     } else if key.starts_with("MATCH_SERVER_PORT_TCP") {
@@ -210,6 +246,11 @@ mod tests {
          TAG_MATCH_SERVER_PORT_UDP_SEND_8 = 23353\n\
          TAG_MATCH_SERVER_PORT_UDP_RECV_8 = 23354\n\
          STORE_LIVECAST_ENABLE = 1\n\
+         STORE_SERVER_ADDR_JP     = jp.store.example\n\
+         STORE_SERVER_ADDR_EXP    = exp.store.example\n\
+         STORE_SERVER_ADDR_CHN    = chn.store.example\n\
+         ECHO_SERVER_1_ADDR        = id-ohce01.sega-initiald.net\n\
+         ECHO_SERVER_2_ADDR        = id-ohce02.sega-initiald.net\n\
          CARDB_SERVER_ADDR = 157.109.70.97\n"
             .as_bytes()
             .to_vec()
@@ -217,11 +258,11 @@ mod tests {
 
     #[test]
     fn applies_all_rules() {
-        let out = patch_bytes(&sample(), 5, H);
+        let out = patch_bytes(&sample(), 5, H, MATCH_POOL_OTHER);
         let s = String::from_utf8(out).unwrap();
 
-        assert!(s.contains("MATCH_SERVER_ADDR_0     = sdgt.arcadehub.xyz"));
-        assert!(s.contains("MATCH_SERVER_ADDR_3     = sdgt.arcadehub.xyz"));
+        assert!(s.contains(&format!("MATCH_SERVER_ADDR_0     = {MATCH_POOL_OTHER}")));
+        assert!(s.contains(&format!("MATCH_SERVER_ADDR_3     = {MATCH_POOL_OTHER}")));
         assert!(s.contains("USERDB_SERVER_ADDR_2    = sdgt.arcadehub.xyz"));
         assert!(s.contains("EVENT_SERVER_ADDR_1     = sdgt.arcadehub.xyz"));
         assert!(s.contains("SCREENSHOT_SERVER_ADDR_2 = sdgt.arcadehub.xyz"));
@@ -239,7 +280,7 @@ mod tests {
 
     #[test]
     fn tag_udp_changed_tcp_unchanged() {
-        let out = patch_bytes(&sample(), 5, H);
+        let out = patch_bytes(&sample(), 5, H, MATCH_POOL_OTHER);
         let s = String::from_utf8(out).unwrap();
         assert!(s.contains("TAG_MATCH_SERVER_PORT_UDP_SEND_8 = 12353"));
         assert!(s.contains("TAG_MATCH_SERVER_PORT_UDP_RECV_8 = 12354"));
@@ -249,11 +290,22 @@ mod tests {
 
     #[test]
     fn keeps_comments_alignment_and_other_keys() {
-        let out = patch_bytes(&sample(), 5, H);
+        let out = patch_bytes(&sample(), 5, H, MATCH_POOL_OTHER);
         let s = String::from_utf8(out).unwrap();
         assert!(s.contains(";; 注释"));
         assert!(s.contains(";MATCH_SERVER_ADDR_0 = old"));
         assert!(s.contains("STORE_LIVECAST_ENABLE = 1"));
+        assert!(s.contains("STORE_SERVER_ADDR_JP     = jp.store.example"));
+        assert!(s.contains("STORE_SERVER_ADDR_EXP    = exp.store.example"));
+        assert!(s.contains("STORE_SERVER_ADDR_CHN    = chn.store.example"));
+        for k in ["ECHO_SERVER_1_ADDR", "ECHO_SERVER_2_ADDR"] {
+            let line = s
+                .lines()
+                .find(|l| l.starts_with(k))
+                .unwrap_or_else(|| panic!("{k} line missing"));
+            assert!(line.ends_with("= sdgt.arcadehub.xyz"), "{line}");
+        }
+        assert!(!s.contains("id-ohce"));
 
         assert!(s.contains("CARDB_SERVER_ADDR = sdgt.arcadehub.xyz"));
     }
@@ -275,25 +327,26 @@ mod tests {
 
     #[test]
     fn screenshot_port_not_touched_on_idas4() {
-        let out = patch_bytes(&sample(), 4, H);
+        let out = patch_bytes(&sample(), 4, H, MATCH_POOL_OTHER);
         let s = String::from_utf8(out).unwrap();
         assert!(s.contains("SCREENSHOT_SERVER_PORT_TCP_2 = 10005"));
     }
 
     #[test]
     fn idempotent() {
-        let once = patch_bytes(&sample(), 5, H);
-        let twice = patch_bytes(&once, 5, H);
+        let once = patch_bytes(&sample(), 5, H, MATCH_POOL_OTHER);
+        let twice = patch_bytes(&once, 5, H, MATCH_POOL_OTHER);
         assert_eq!(once, twice);
     }
 
     #[test]
     fn crlf_preserved() {
         let src = b"MATCH_SERVER_ADDR_0 = x\r\nMATCH_SERVER_PORT_TCP_0 = 1\r\n";
-        let out = patch_bytes(src, 5, H);
+        let out = patch_bytes(src, 5, H, MATCH_POOL_OTHER);
         assert_eq!(
             out,
-            b"MATCH_SERVER_ADDR_0 = sdgt.arcadehub.xyz\r\nMATCH_SERVER_PORT_TCP_0 = 10003\r\n"
+            format!("MATCH_SERVER_ADDR_0 = {MATCH_POOL_OTHER}\r\nMATCH_SERVER_PORT_TCP_0 = 10003\r\n")
+                .as_bytes()
         );
     }
 
@@ -304,11 +357,11 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
 
-        assert_eq!(patch_game_ini(&tmp, Some("SBQZ"), H).unwrap(), false);
+        assert_eq!(patch_game_ini(&tmp, Some("SBQZ"), H, MATCH_POOL_OTHER).unwrap(), false);
 
         let p = tmp.join("initialD.ini");
         fs::write(&p, "MATCH_SERVER_ADDR_0 = x\n").unwrap();
-        assert_eq!(patch_game_ini(&tmp, Some("SBZZ"), H).unwrap(), false);
+        assert_eq!(patch_game_ini(&tmp, Some("SBZZ"), H, MATCH_POOL_OTHER).unwrap(), false);
         assert_eq!(fs::read_to_string(&p).unwrap(), "MATCH_SERVER_ADDR_0 = x\n");
         let _ = fs::remove_dir_all(&tmp);
     }
@@ -321,16 +374,18 @@ mod tests {
         fs::create_dir_all(&tmp).unwrap();
         let p = tmp.join("initialD.ini");
         fs::write(&p, "MATCH_SERVER_ADDR_0 = x\n").unwrap();
-        assert_eq!(patch_game_ini(&tmp, Some("SBQZ"), H).unwrap(), true);
-        assert!(fs::read_to_string(&p).unwrap().contains(H));
+        assert_eq!(patch_game_ini(&tmp, Some("SBQZ"), H, MATCH_POOL_OTHER).unwrap(), true);
+        let after = fs::read_to_string(&p).unwrap();
+        assert!(after.contains(MATCH_POOL_OTHER));
+        assert!(!after.contains("ECHO_SERVER"), "absent keys must not be inserted");
         let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn custom_server_host_used() {
-        let out = patch_bytes(&sample(), 6, "192.168.100.114");
+        let out = patch_bytes(&sample(), 6, "192.168.100.114", MATCH_POOL_OTHER);
         let s = String::from_utf8(out).unwrap();
-        assert!(s.contains("MATCH_SERVER_ADDR_0     = 192.168.100.114"));
+        assert!(s.contains(&format!("MATCH_SERVER_ADDR_0     = {MATCH_POOL_OTHER}")));
         assert!(s.contains("USERDB_SERVER_ADDR_2    = 192.168.100.114"));
         assert!(s.contains("CARDB_SERVER_ADDR = 192.168.100.114"));
         assert!(s.contains(
@@ -341,9 +396,27 @@ mod tests {
 
     #[test]
     fn blank_host_falls_back_to_default() {
-        let out = patch_bytes(&sample(), 5, "  ");
+        let out = patch_bytes(&sample(), 5, "  ", MATCH_POOL_OTHER);
         let s = String::from_utf8(out).unwrap();
-        assert!(s.contains(&format!("MATCH_SERVER_ADDR_0     = {}", crate::server::SERVER_HOST)));
+        assert!(!s.contains(&format!("MATCH_SERVER_ADDR_0     = {}", crate::server::SERVER_HOST)));
         assert!(s.contains(&format!("http://{}:8086/idas5", crate::server::SERVER_HOST)));
+    }
+
+    #[test]
+    fn match_pool_selects_host() {
+        let other = String::from_utf8(patch_bytes(&sample(), 5, H, MATCH_POOL_OTHER)).unwrap();
+        assert!(other.contains(&format!("MATCH_SERVER_ADDR_0     = {MATCH_POOL_OTHER}")));
+
+        let chn = String::from_utf8(patch_bytes(&sample(), 5, H, MATCH_POOL_CHN)).unwrap();
+        assert!(chn.contains(&format!("MATCH_SERVER_ADDR_0     = {MATCH_POOL_CHN}")));
+        assert!(!chn.contains(MATCH_POOL_OTHER));
+        assert!(chn.contains("USERDB_SERVER_ADDR_2    = sdgt.arcadehub.xyz"));
+
+        assert_eq!(matching_pool_host(Some("chn"), "en"), MATCH_POOL_CHN);
+        assert_eq!(matching_pool_host(Some("other"), "zh-CN"), MATCH_POOL_OTHER);
+        assert_eq!(matching_pool_host(None, "zh-CN"), MATCH_POOL_CHN);
+        assert_eq!(matching_pool_host(None, "en"), MATCH_POOL_OTHER);
+        assert_eq!(matching_pool_host(None, "ja"), MATCH_POOL_OTHER);
+        assert_eq!(matching_pool_host(Some("bogus"), "zh-CN"), MATCH_POOL_CHN);
     }
 }

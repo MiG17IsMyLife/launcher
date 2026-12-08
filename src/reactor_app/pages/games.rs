@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use windows_reactor::*;
 
 use crate::db;
-use crate::games::{family_of, Series};
+use crate::games::{family_of, initiald, Series};
 use crate::detect::{self, IdentifyResult};
 use crate::icf;
 use rust_i18n::t;
@@ -347,6 +347,34 @@ impl Launcher {
                 ));
             }
 
+            if crate::games::initiald::supports(game.game_id.as_deref()) {
+                let pool_items: Vec<String> = initiald::MATCH_POOLS
+                    .iter()
+                    .map(|&(_, label)| t!(label).to_string())
+                    .collect();
+                let pool_idx = initiald::MATCH_POOLS
+                    .iter()
+                    .position(|(v, _)| Some(*v) == game.matching_pool.as_deref())
+                    .unwrap_or(if crate::i18n::current() == crate::i18n::Lang::Zh { 0 } else { 1 });
+                rows.push(KeyedView::new("drop-sep-match-pool", separator()));
+                rows.push(KeyedView::new(
+                    "drop-match-pool",
+                    settings_row(
+                        SymbolIcon::new().symbol(Symbol::World).into(),
+                        &t!("page_games.match_pool"),
+                        ComboBox::new()
+                            .width(180.0)
+                            .items_source(pool_items)
+                            .selected_index(pool_idx)
+                            .on_selection_changed(
+                                context.callback(move |i| Message::GameMatchPoolSelected(index, i)),
+                            )
+                            .vertical_alignment(VerticalAlignment::Center)
+                            .into(),
+                    ),
+                ));
+            }
+
             if features.region {
                 let region_items: Vec<String> = GAME_REGIONS.iter().map(|v| v.to_string()).collect();
                 let region_idx = GAME_REGIONS
@@ -655,6 +683,7 @@ impl Launcher {
                         test_mode: None,
                         card: None,
                         region: None,
+                        matching_pool: None,
                         play_count: 0,
                         last_played: None,
                         added_at: now_secs(),
@@ -698,6 +727,7 @@ impl Launcher {
                     test_mode: None,
                     card: None,
                     region: None,
+                    matching_pool: None,
                     play_count: 0,
                     last_played: None,
                     added_at: now_secs(),

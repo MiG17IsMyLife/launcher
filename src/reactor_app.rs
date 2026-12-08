@@ -903,6 +903,14 @@ impl Launcher {
                     self.store.save_library(&self.library);
                 }
             }
+            Message::GameMatchPoolSelected(index, sel) => {
+                if let Some(g) = self.library.games.get_mut(index) {
+                    g.matching_pool = sel
+                        .and_then(|i| crate::games::initiald::MATCH_POOLS.get(i))
+                        .map(|(v, _)| v.to_string());
+                    self.store.save_library(&self.library);
+                }
+            }
             Message::KeychipChanged(text) => {
                 let t = text.trim().to_string();
                 self.keychip = (!t.is_empty()).then_some(t);
