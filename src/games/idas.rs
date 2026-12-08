@@ -1,5 +1,5 @@
 //! What Initial D Arcade Stage 4–8 have in common, whichever loader runs them: the
-//! picodaemon card reader and a ServerBox.
+//! picoemu card reader and a ServerBox.
 
 use std::thread;
 use std::time::Duration;
@@ -28,32 +28,22 @@ pub fn check(input: &LaunchInput) -> Result<(), LaunchProblem> {
     Ok(())
 }
 
-/// Puts picodaemon into the game folder and writes its settings. `lindbergh` adds what
-/// only the kitten games need: the Cg runtime, and the input backend and card button the
-/// reader reads for them.
+/// Puts picoemu into the game folder and writes its settings. `lindbergh` adds what only
+/// the kitten games need: the Cg runtime.
 pub fn prepare_card_reader(input: &LaunchInput, lindbergh: bool) -> Result<CardReader, LaunchProblem> {
     let game_dir = game_dir_of(&input.record);
-    let picodaemon = card_reader::ensure_picodaemon(&game_dir)
+    let picoemu = card_reader::ensure_picoemu(&game_dir)
         .map_err(|e| LaunchProblem::failed(t!("page_launch.card_reader_prep_failed", error = e)))?;
     if lindbergh {
         card_reader::ensure_cg_libs(&game_dir)
             .map_err(|e| LaunchProblem::failed(t!("page_launch.graphics_lib_prep_failed", error = e)))?;
     }
 
-    let io3_mode = input.input.kind.as_deref().map(|v| v.trim().to_ascii_lowercase());
-    let io3_mode = match io3_mode.as_deref() {
-        Some("xinput") => Some("xinput"),
-        Some("dinput") => Some("dinput"),
-        _ => None,
-    };
     let reader = ReaderSettings {
         card: input.card.as_deref(),
-        game_ip: input.net.host_ip.as_deref(),
         auto_insert: input.system.auto_insert_card == Some(true),
-        io3_mode: if lindbergh { io3_mode } else { None },
-        card_button: if lindbergh { input.input.xi_card.as_deref() } else { None },
     };
-    card_reader::deploy(&picodaemon, &input.settings, &input.loaders, &reader)
+    card_reader::deploy(&picoemu, &reader)
         .map_err(|e| LaunchProblem::failed(t!("page_launch.card_reader_deploy_failed", error = e)))
 }
 

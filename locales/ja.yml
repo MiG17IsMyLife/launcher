@@ -68,7 +68,6 @@ detect:
 kitten:
   cannot_determine_game_directory: "ゲームフォルダを特定できません: %{game}"
   failed_to_create_kitten_config: "kitten の設定フォルダの作成に失敗しました（%{cfg_dir}）: %{error}"
-  failed_to_create_mice_config: "mice の設定フォルダの作成に失敗しました（%{mice_dir}）: %{error}"
 
 launch:
   kitten_exe_not_found: "kitten.exe が見つかりません。ローダーをランチャーのサブフォルダ（例: launcher\\tools\\kitten\\kitten.exe）に置くか、設定でパスを指定してください"
@@ -91,10 +90,10 @@ launch:
   serverbox_file_does_not_exist: "ServerBox のファイルが存在しません: %{sb_path}"
   ultimate_asi_loader_is_not: "Ultimate-ASI-Loader がインストールされていないため（%{path}）、グラフィックパッチを配置できません。先に設定ページで更新してください"
   card_reader_file_does_not: "カードリーダーのファイルが存在しません: %{reader_path}"
-  mice_exe_not_found: "mice.exe が見つかりません。mice をランチャーのサブフォルダ（例: launcher\\tools\\mice\\mice.exe）に置くか、設定でパスを指定してください"
   failed_to_create_card_reader: "カードリーダーの設定フォルダの作成に失敗しました（%{mice_dir}）: %{error}"
-  failed_to_start_card_reader: "カードリーダーの起動に失敗しました（%{mice_exe}）: %{error}"
-  picodaemon_exe_not_found: "picodaemon.exe が見つかりません: %{src}\n（picodaemon.exe を tools/dependency/ に置き、ランチャーと一緒に配布してください）"
+  failed_to_write_reader_config: "カードリーダーの設定の書き込みに失敗しました（%{path}）: %{error}"
+  failed_to_start_card_reader: "カードリーダーの起動に失敗しました（%{exe}）: %{error}"
+  picoemu_exe_not_found: "picoemu.exe が見つかりません: %{src}\n（picoemu.exe を tools/dependency/ に置き、ランチャーと一緒に配布してください）"
   failed_to_create_directory: "フォルダの作成に失敗しました（%{dest}）: %{error}"
   failed_to_read_directory: "フォルダの読み取りに失敗しました（%{src}）: %{error}"
   failed_to_read_directory_entry: "フォルダの項目の読み取りに失敗しました（%{src}）: %{error}"

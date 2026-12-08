@@ -1,7 +1,6 @@
-use std::fs;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::db::{self, DbMatch};
 use crate::storage::Loader;
@@ -45,24 +44,6 @@ pub struct IdentifyResult {
     pub kind: FileKind,
     pub crc: u32,
     pub db: Option<DbMatch>,
-}
-
-const CARD_READER_FILE: &str = "picodaemon.exe";
-
-fn is_reader_name(name: &std::ffi::OsStr) -> bool {
-    name.to_string_lossy()
-        .eq_ignore_ascii_case(CARD_READER_FILE)
-}
-
-pub fn probe_card_reader(dir: &Path) -> Option<(PathBuf, String)> {
-    let entry = fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .find(|e| is_reader_name(&e.file_name()))?;
-    let path = entry.path();
-    let crc = identify(&path).ok()?.crc;
-    let version = db::match_card_reader(crc)?;
-    Some((path, version))
 }
 
 pub fn identify(path: &Path) -> io::Result<IdentifyResult> {
@@ -386,28 +367,6 @@ mod tests {
         expected.update(s);
         expected.update(&pad);
         assert_eq!(crc, expected.finalize());
-    }
-
-    #[test]
-    fn reader_filename_is_case_insensitive() {
-        use std::ffi::OsStr;
-        assert!(is_reader_name(OsStr::new("picodaemon.exe")));
-        assert!(is_reader_name(OsStr::new("PicoDaemon.EXE")));
-        assert!(!is_reader_name(OsStr::new("game.exe")));
-        assert!(!is_reader_name(OsStr::new("picodaemon")));
-    }
-
-    #[test]
-    fn probe_card_reader_absent_dir_returns_none() {
-        let dir = std::env::temp_dir().join(format!("launcher_probe_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-
-        assert!(probe_card_reader(&dir).is_none());
-
-        std::fs::write(dir.join("picodaemon.exe"), b"not an exe").unwrap();
-        assert!(probe_card_reader(&dir).is_none());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn tempfile(name: &str, bytes: &[u8]) -> File {

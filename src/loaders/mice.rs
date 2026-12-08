@@ -17,8 +17,6 @@ pub struct DeploySnapshot {
     pub graphics: GraphicsConfig,
     pub input: InputConfig,
 
-    pub card: Option<String>,
-
     pub room: Option<RoomNetOverride>,
 }
 
@@ -222,12 +220,6 @@ pub fn render_idas(dep: &DeploySnapshot) -> String {
         bool_str(dep.system.skip_reader_init == Some(true)),
     );
 
-    s.push(
-        "CardReader",
-        "auto_insert",
-        bool_str(dep.system.auto_insert_card == Some(true)),
-    );
-
     if dep.net.simulate == Some(false) {
 
         if let Some(ip) = dep.net.serverbox_ip.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
@@ -368,10 +360,6 @@ pub fn render_idas(dep: &DeploySnapshot) -> String {
         );
     }
 
-    if let Some(c) = dep.card.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
-        s.push("CardReader", "cardfile", c);
-    }
-
     s.to_string()
 }
 
@@ -427,7 +415,6 @@ mod tests {
             coin: CoinConfig::default(),
             graphics: GraphicsConfig::default(),
             input: InputConfig::default(),
-            card: None,
             room: None,
         }
     }
@@ -618,9 +605,6 @@ mod tests {
              offlineMode = false\n\
              simulateNetwork = true\n\
              skipInitialization = false\n\
-             \n\
-             [CardReader]\n\
-             auto_insert = false\n\
              \n\
              [Coins]\n\
              start = 2\n\
@@ -910,35 +894,6 @@ mod tests {
         dep: &DeploySnapshot,
     ) -> Result<(), String> {
         deploy(dir, tool_dir, dep, MiceTarget::Game)
-    }
-
-    #[test]
-    fn render_idas_cardreader_cardfile() {
-        let mut dep = snapshot();
-
-        let text = render_idas(&dep);
-        assert!(text.contains("[CardReader]\nauto_insert = false"));
-        assert!(!text.contains("cardfile"));
-
-        dep.card = Some("InidCrd12345.png".into());
-        let text = render_idas(&dep);
-        assert!(
-            text.contains("[CardReader]\nauto_insert = false\ncardfile = InidCrd12345.png"),
-            "cardfile should join the existing [CardReader] section:\n{text}"
-        );
-    }
-
-    #[test]
-    fn render_idas_auto_insert_same_direction_always_written() {
-        for (v, want) in [(None, "false"), (Some(false), "false"), (Some(true), "true")] {
-            let mut dep = snapshot();
-            dep.system.auto_insert_card = v;
-            let text = render_idas(&dep);
-            assert!(
-                text.contains(&format!("auto_insert = {want}")),
-                "auto_insert_card={v:?} should write auto_insert = {want}:\n{text}"
-            );
-        }
     }
 
     #[test]

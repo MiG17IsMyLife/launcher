@@ -1,7 +1,7 @@
 //! The loaders that run the games, and where to find them.
 //!
 //! - [`kitten`]: Lindbergh ELF games (`kitten.exe`)
-//! - [`mice`]: RingEdge games (`mice.exe` / `mice64.exe`), also the picodaemon card reader
+//! - [`mice`]: RingEdge games (`mice.exe` / `mice64.exe`)
 //! - [`segatools`]: ALLS / Nu games (`inject.exe` with a hook dll)
 //!
 //! Each module writes its loader's config files from the launcher's settings; this module

@@ -27,7 +27,6 @@ pub struct DbMatch {
 
 struct Db {
     games: Vec<Product>,
-    card_reader: Option<Product>,
 }
 
 struct Product {
@@ -64,8 +63,6 @@ fn db() -> &'static Db {
 struct RawDb {
     #[serde(default)]
     games: Vec<RawProduct>,
-    #[serde(default)]
-    card_reader: Option<RawProduct>,
 }
 
 #[derive(Deserialize)]
@@ -146,8 +143,7 @@ impl RawDb {
         };
 
         let games = self.games.iter().map(|p| parse(p, "Unnamed game")).collect();
-        let card_reader = self.card_reader.as_ref().map(|p| parse(p, "card_reader"));
-        Db { games, card_reader }
+        Db { games }
     }
 }
 
@@ -279,13 +275,6 @@ pub fn room_games() -> Vec<GameEntry> {
         .collect()
 }
 
-pub fn match_card_reader(crc: u32) -> Option<String> {
-    db().card_reader
-        .as_ref()
-        .and_then(|p| p.builds.iter().find(|b| b.crc == Some(crc)))
-        .map(|b| b.version.clone())
-}
-
 #[cfg(test)]
 pub fn build_count() -> usize {
     db().games.iter().map(|g| g.builds.len()).sum()
@@ -374,14 +363,6 @@ mod tests {
 
         assert!(lookup(0x361D_1CBE, Loader::Mice).is_none());
         assert!(lookup(0x1FD6_136A, Loader::Kitten).is_none());
-    }
-
-    #[test]
-    fn card_reader_matches() {
-        assert_eq!(match_card_reader(0x037F_F93C).as_deref(), Some("2014"));
-        assert_eq!(match_card_reader(0xD293_9F28).as_deref(), Some("2007"));
-
-        assert_eq!(match_card_reader(0x1FD6_136A), None);
     }
 
     #[test]

@@ -27,7 +27,7 @@ launcher folder\
     ├── segatools\              ← inject.exe and dependencies; idz\ and idac\ hold each game's hook dll etc.
     ├── asi-loader\             ← Ultimate-ASI-Loader (dinput8.dll, for the graphics patch)
     ├── shaderfix\              ← shaderfix plugin (deployed with winmm.dll as the game folder's scripts\)
-    ├── dependency\             ← picodaemon.exe, cg.dll, cgGL.dll (copied into the game folder at launch; without the Cg dlls, the installed NVIDIA Cg Toolkit's are used)
+    ├── dependency\             ← picoemu.exe, cg.dll, cgGL.dll (copied into the game folder at launch; without the Cg dlls, the installed NVIDIA Cg Toolkit's are used)
     ├── awl\                    ← awl-tray.exe (in-store versus virtual LAN)
     └── openvpn\                ← openvpn.exe (+ wintun.dll, for the VPN)
 ```
@@ -40,11 +40,10 @@ Launching a game **does not connect or disconnect the VPN** (connect on the "VPN
 
 Before the game starts, these steps run in order:
 
-1. **Card reader preparation** (see 1.4): picodaemon is copied into the game folder from `tools\dependency\picodaemon.exe`; kitten games also get `cg.dll` / `cgGL.dll`.
+1. **Card reader preparation** (see 1.4): picoemu is copied into the game folder from `tools\dependency\picoemu.exe`; kitten games also get `cg.dll` / `cgGL.dll`.
 2. The **top-level files of the kitten tool folder** are copied into the game folder (next to the game's `.elf`, overwriting files of the same name; `config.ini`, `*.log`, `sram.bin` and `eeprom.bin` are skipped, and a file whose content and modification time already match is left alone).
 3. `<game folder>\kitten\config.ini` is **rebuilt from scratch**, with the launcher's network settings and the game's own settings (its settings page) as its only source (see the mapping table below).
-4. `<game folder>\mice\config.ini` is **rebuilt** as well (mice format, the game-side IP, graphics settings ignored here too): the card reader's mice process uses the game folder as its home and reads network, force feedback and other settings from it.
-5. Pre-launch checks (see 1.7); when they pass, the game starts as `kitten.exe -b <game file name>` (cwd = the game folder; only the file name is passed, because spaces in an absolute path get split and kitten reports `Failed to parse ELF file`; `CREATE_NO_WINDOW`, so no console window appears).
+4. Pre-launch checks (see 1.7); when they pass, the game starts as `kitten.exe -b <game file name>` (cwd = the game folder; only the file name is passed, because spaces in an absolute path get split and kitten reports `Failed to parse ELF file`; `CREATE_NO_WINDOW`, so no console window appears).
 
 When **"Test mode"** is ticked on the game row, `-t` is appended to the command line. It applies to the game only, never to the ServerBox.
 
@@ -64,8 +63,8 @@ When **"Test mode"** is ticked on the game row, `-t` is appended to the command 
 | Skip card reader initialisation | `[sysconf] skipInitCard` | true/false |
 | Coins | `[Coins]` | Free play → `freeplay`; coins for start / continue / card / car → `start` / `continues` / `card` / `car` |
 | Input type | `[io3] mode` | xinput→1 / dinput→2; input ratio → `restrict_` (the default 128 when unset) |
-| Input (xinput only) | `[xinput]` | `singleStickSteering` (the inverse of dual-stick mode), `linearSteering` (default true), `leftStickDeadzone` / `rightStickDeadzone` (32767 × percentage, default 20%); captured button names: `start` / `viewChg` / `up` / `down` / `left` / `right` / `shiftDn` / `shiftUp` / `coin` / `accel` / `brake` (not written when not captured or blank; kitten has no `card` key) |
-| Input (dinput only) | `[dinput]` | `deviceName` / `pedalsName` / `shifterName`; button numbers `start` / `viewChg` / `shiftUp` / `shiftDn` / `coin` / `up` / `down` / `left` / `right` (D-pad pseudo codes ≥1000 are not written); throttle/brake **analog axis names** `accelAxis` / `brakeAxis`; `reverseAccelAxis` / `reverseBrakeAxis` |
+| Input (xinput only) | `[xinput]` | `singleStickSteering` (the inverse of dual-stick mode), `linearSteering` (default true), `leftStickDeadzone` / `rightStickDeadzone` (32767 × percentage, default 20%); captured button names: `start` / `viewChg` / `up` / `down` / `left` / `right` / `shiftDn` / `shiftUp` / `coin` / `card` / `accel` / `brake` (not written when not captured or blank) |
+| Input (dinput only) | `[dinput]` | `deviceName` / `pedalsName` / `shifterName`; button numbers `start` / `viewChg` / `shiftUp` / `shiftDn` / `coin` / `card` / `up` / `down` / `left` / `right` (D-pad pseudo codes ≥1000 are not written); throttle/brake **analog axis names** `accelAxis` / `brakeAxis`; `reverseAccelAxis` / `reverseBrakeAxis` |
 | Force feedback (always written) | `[ffb]` | `enable` (default true), `constantForceStrength` / `damperStrength` / `rumbleStrength` / `rumbleDuration` (default 100), `baseDamperStrength` / `deadBand` (default 20) |
 
 ### 1.2 Launching a mice (RingEdge) game (automatic deployment + config generation, D6-D8)
@@ -154,16 +153,13 @@ This applies only to games whose **loader is segatools** (SDGT = the IDAC season
 | Input (dinput only) | `[dinput]` | The three device names, `accelAxis` / `brakeAxis`, button numbers (D-pad pseudo codes skipped) `start` / `viewChg` / `up` / `down` / `left` / `right` / `shiftDn` / `shiftUp` / `gear1~6`, `reverseAccelAxis` / `reverseBrakeAxis`; the force feedback strengths are in this section too: `constantForceStrength` / `damperStrength` / `rumbleStrength` / `rumbleDuration` / `baseDamperFraction` / `deadband` |
 | Force feedback switch | `[ffb] enable` | Unset counts as on |
 
-### 1.4 Card reader (picodaemon)
+### 1.4 Card reader (picoemu)
 
 kitten and mice games get their card reader prepared **before launch** (segatools games emulate aime themselves and have no card reader process):
 
-1. **Provisioning**: when the game folder has no `picodaemon.exe` (or has one whose CRC is not a known one), a copy is taken from `tools\dependency\picodaemon.exe`; if that is missing, the launch stops with an error. kitten games also get `cg.dll` / `cgGL.dll`: both from `tools\dependency\` when it has both, otherwise both from the installed NVIDIA Cg Toolkit (the folder its installer records in `CG_BIN_PATH`).
-2. **`mice.exe` and `mice.dll`** of the mice tool folder are copied into the game folder (overwriting files of the same name, skipping identical ones).
-3. `<game folder>\mice\idas.ini` is written: `[CardReader] auto_insert` (the "Auto-insert card" switch on the System tab of the game's settings page) and `cardfile` (the card chosen for this game), `[ServerBox] game_ip` (this machine's game IP).
-   - **kitten games only** also get the input backend and the card button: `[io3] mode` (from the input type on the game's Input tab) and `[xinput] card` (the captured card button's name, not written when not captured). The kitten game process does not handle card insertion; the reader-side mice reads it.
-   - For **mice games** this file is then rebuilt as a whole by the config generation of 1.2 (the `card` button is already in the game-side idas.ini, so the reader side does not write it again).
-4. The reader starts as `<game folder>\mice.exe -p -b picodaemon.exe` (cwd = the game folder; **its console window stays visible**); the launcher waits 1 second before starting the game, and closes the reader when the game exits.
+1. **Provisioning**: when the game folder has no `picoemu.exe`, or has one that differs from `tools\dependency\picoemu.exe`, it is copied from there; if that is missing, the launch stops with an error. kitten games also get `cg.dll` / `cgGL.dll`: both from `tools\dependency\` when it has both, otherwise both from the installed NVIDIA Cg Toolkit (the folder its installer records in `CG_BIN_PATH`).
+2. `<game folder>\mice\picoemu.ini` is written: `[CardReader] cardfile` (the card chosen for this game; relative names are resolved under the `mice` directory) and `auto_insert` (the "Auto-insert card" switch on the System tab of the game's settings page). A hand-edited `insert_key` (the keyboard key that inserts the card while the game process publishes no card input; `0x49` when the file is created) is left alone.
+3. The reader starts as `<game folder>\picoemu.exe` (cwd = the game folder; **its console window stays visible**); the launcher waits 1 second before starting the game, and closes the reader when the game exits. The card button of the settings page is written into the game process's own config (`mice\idas.ini` for mice games, `kitten\config.ini` for kitten games) and reaches the reader through the game process's `pico_input` shared memory; when the game process publishes no card input, `auto_insert` or the local `insert_key` applies.
 
 ### 1.5 Rewriting initialD.ini for a private server (D4-D7)
 
@@ -345,8 +341,8 @@ The games are grouped into families that are launched the same way (`src/games/`
 
 | Family | Games | Loader | Card | ServerBox |
 | --- | --- | --- | --- | --- |
-| `IdasLindbergh` | Initial D Arcade Stage 4 / 5 | kitten | INID PNG, picodaemon reader | yes |
-| `IdasRingEdge` | Initial D Arcade Stage 6 / 7 / 8 | mice | INID PNG, picodaemon reader | yes |
+| `IdasLindbergh` | Initial D Arcade Stage 4 / 5 | kitten | INID PNG, picoemu reader | yes |
+| `IdasRingEdge` | Initial D Arcade Stage 6 / 7 / 8 | mice | INID PNG, picoemu reader | yes |
 | `Idac` | Initial D The Arcade | segatools (idachook) | Aime | no |
 | `Idz` | Initial D Arcade Stage Zero | segatools (idzhook) | Aime | no |
 | `Wmmt3` | Wangan Midnight Maximum Tune 3 / 3DX / 3DX+ | kitten | (in kitten's config) | no |
@@ -408,20 +404,13 @@ A **hand-maintained** nested JSON file (embedded at build time). Top-level struc
         { "version": "3.41.00" }                 // segatools entries may have no crc (matched only through ICF1)
       ]
     }
-  ],
-  "card_reader": {                               // picodaemon, for the CRC check
-    "name": "picodaemon", "platform": "RingEdge", "loader": "mice",
-    "support_game": [
-      { "crc": "0x037ff93c", "version": "2014" },
-      { "crc": "0xd2939f28", "version": "2007" }
-    ]
-  }
+  ]
 }
 ```
 
 - Products: D4/D4kai/D5/D5EXP (kitten), D6AA JPN/EXP/CHN, D7AAX JPN/CHN, D8 JPN/EXP (mice), **IDAC Season 1~6 (SDGT, version-only entries)**, **IDZ / IDZ Ver.2 (SDDF), IDZ CHN (SDER)** (segatools), **WMMT3 JPN/EXP (WM3), 3DX JPN/EXP (W3X), 3DX+ JPN/EXP/CHN (W3P)** (kitten, System N2; versions are the builds' Namco revision letters, e.g. `B02`). A product with `"in_store_battles": false` is not offered in rooms. `release` is the date the game came out in Japan (`YYYY-MM-DD`; its export versions share it), from Japanese Wikipedia (頭文字D ARCADE STAGE, 稼働開始; 湾岸ミッドナイト MAXIMUM TUNEシリーズ, 発売日); the Games page sorts by it.
 - Adding a game matches a build of a product by "file type → loader + CRC". `sb_crc` is the CRC of that build's ServerBox (missing / null / an empty string all mean no ServerBox, and the ServerBox row is not shown). The ICF1 path matches `game_id + version (2 or 3 parts, compared for equality)`.
-- `card_reader` is used for the card reader's CRC check (when picodaemon is provisioned into a game folder, an existing file is checked against it).
+- A top-level `card_reader` stanza (picodaemon's CRCs) is still in the file but no longer read.
 
 ### CRC algorithms (byte for byte the same as the C sources)
 
@@ -453,7 +442,7 @@ cargo test              # 200+ unit tests (CRC reproduction / database lookup / 
 │   │   ├── mod.rs        # GameFamily trait, LaunchInput, launch_game / launch_serverbox, family_of
 │   │   ├── idas_lindbergh.rs, idas_ringedge.rs, idac.rs, idz.rs, wmmt3/   # one family each (wmmt3/settings.rs: its settings table)
 │   │   ├── idas.rs, alls.rs                # steps the IDAS / segatools families share
-│   │   ├── card_reader.rs  # picodaemon card reader: provisioning, idas.ini, start (with unit tests)
+│   │   ├── card_reader.rs  # picoemu card reader: provisioning, picoemu.ini, start (with unit tests)
 │   │   ├── gfx_patch.rs    # winmm.dll + shaderfix graphics patch (with unit tests)
 │   │   ├── serverbox.rs    # ServerBox folder / record / graphics patch, netsh static IP (with unit tests)
 │   │   └── initiald.rs     # Byte-level private-server rewrite of initialD.ini (D4-D7, with unit tests)
@@ -466,7 +455,7 @@ cargo test              # 200+ unit tests (CRC reproduction / database lookup / 
 │   ├── file_util.rs      # File copying helpers for deployment (with unit tests)
 │   ├── icf.rs            # ICF1 decryption (AES-128-CBC) + appid / version parsing (with unit tests)
 │   ├── db.rs             # Game database lookup (CRC index + game_id/version index, with unit tests)
-│   ├── detect.rs         # PE/ELF detection + CRC reproduction + picodaemon probing (with unit tests)
+│   ├── detect.rs         # PE/ELF detection + CRC reproduction (with unit tests)
 │   ├── cards.rs          # INID PNG card scanning + Aime card creation / scanning (with unit tests)
 │   ├── storage.rs        # Data model and JSON persistence + reading/writing config.ini and each game's games\<id>.ini (with unit tests)
 │   ├── ini.rs            # Generic single-key INI read/write that keeps comments (with unit tests)

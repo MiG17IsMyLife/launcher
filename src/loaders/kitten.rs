@@ -174,6 +174,7 @@ pub fn render(dep: &DeploySnapshot) -> String {
         push_xi_button(&mut s, "xinput", "shiftDn", &dep.input.xi_shift_dn);
         push_xi_button(&mut s, "xinput", "shiftUp", &dep.input.xi_shift_up);
         push_xi_button(&mut s, "xinput", "coin", &dep.input.xi_coin);
+        push_xi_button(&mut s, "xinput", "card", &dep.input.xi_card);
 
         push_xi_button(&mut s, "xinput", "accel", &dep.input.xi_accel);
         push_xi_button(&mut s, "xinput", "brake", &dep.input.xi_brake);
@@ -210,6 +211,9 @@ pub fn render(dep: &DeploySnapshot) -> String {
 
         if let Some(n) = dep.input.coin_button {
             s.push("dinput", "coin", &n.to_string());
+        }
+        if let Some(n) = dep.input.card_button {
+            s.push("dinput", "card", &n.to_string());
         }
 
         let is_di_button = |n: u32| n < DPAD_CODE_BASE;
@@ -271,8 +275,7 @@ pub fn install(tool_dir: &Path, game: &Path) -> Result<PathBuf, String> {
     Ok(game_dir.join("kitten.exe"))
 }
 
-/// Installs kitten for an Initial D game and writes its `kitten\config.ini` and the
-/// `mice\config.ini` its card reader reads.
+/// Installs kitten for an Initial D game and writes its `kitten\config.ini`.
 pub fn deploy(
     record: &GameRecord,
     tool_dir: &Path,
@@ -286,20 +289,6 @@ pub fn deploy(
     fs::create_dir_all(&cfg_dir)
         .map_err(|e| t!("kitten.failed_to_create_kitten_config", cfg_dir = cfg_dir.display(), error = e).to_string())?;
     write_config(&cfg_dir, dep)?;
-
-    let mice_dep = mice::DeploySnapshot {
-        net: dep.net.clone(),
-        system: dep.system.clone(),
-        coin: dep.coin.clone(),
-        graphics: dep.graphics.clone(),
-        input: dep.input.clone(),
-        card: None,
-        room: None,
-    };
-    let mice_dir = game_dir.join("mice");
-    fs::create_dir_all(&mice_dir)
-        .map_err(|e| t!("kitten.failed_to_create_mice_config", mice_dir = mice_dir.display(), error = e).to_string())?;
-    mice::write_atomic(&mice_dir.join("config.ini"), &mice::render_config(&mice_dep, mice::MiceTarget::Game))?;
 
     Ok(kitten_exe)
 }
@@ -576,11 +565,11 @@ mod tests {
         let text2 = render(&dep2);
         assert!(text2.contains("start = A"));
         assert!(text2.contains("coin = Y"));
+        assert!(text2.contains("card = START"));
         assert!(text2.contains("accel = RT"), "the throttle should be the captured button name");
         assert!(text2.contains("brake = LT"), "the brake should be the captured button name");
         assert!(!text2.contains("viewChg ="), "an unset key is not written");
         assert!(!text2.contains("up ="), "a blank value is not written");
-        assert!(!text2.contains("card ="), "kitten [xinput] has no card key");
         assert!(!text2.contains("shiftDn ="));
         assert!(!text2.contains("down ="));
     }
@@ -594,12 +583,14 @@ mod tests {
         dep.input.left_button = Some(15);
         dep.input.right_button = Some(16);
         dep.input.coin_button = Some(10);
+        dep.input.card_button = Some(12);
         let text = render(&dep);
         assert!(text.contains("up = 13"));
         assert!(text.contains("down = 14"));
         assert!(text.contains("left = 15"));
         assert!(text.contains("right = 16"));
         assert!(text.contains("coin = 10"));
+        assert!(text.contains("card = 12"));
 
         let mut dep2 = snapshot();
         dep2.input.kind = Some("dinput".into());
@@ -652,10 +643,6 @@ mod tests {
         assert_eq!(cfg, render(&dep));
         assert!(cfg.contains("region = 2"));
         assert!(cfg.contains("dipsw = 0x3A"));
-
-        let mice_cfg = fs::read_to_string(game.join("mice/config.ini")).unwrap();
-        assert!(mice_cfg.contains("naominet_jp = sdgt.arcadehub.xyz"));
-        assert!(mice_cfg.contains("apply_patches = false"));
 
         deploy(&record_at(&game), &tool, &dep).unwrap();
         assert_eq!(

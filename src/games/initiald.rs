@@ -89,7 +89,7 @@ pub fn patch_bytes(src: &[u8], idas: u8, host: &str) -> Vec<u8> {
         let nl = src[i..].iter().position(|b| *b == b'\n').map(|p| i + p);
         let line_end = nl.unwrap_or(src.len());
         let line = &src[i..line_end];
-        out.extend_from_slice(&patch_line(line, host, &url));
+        out.extend_from_slice(&patch_line(line, idas, host, &url));
         match nl {
             Some(n) => {
                 out.push(b'\n');
@@ -101,7 +101,7 @@ pub fn patch_bytes(src: &[u8], idas: u8, host: &str) -> Vec<u8> {
     out
 }
 
-fn patch_line(line: &[u8], host: &str, url: &str) -> Vec<u8> {
+fn patch_line(line: &[u8], idas: u8, host: &str, url: &str) -> Vec<u8> {
     let cr = line.last() == Some(&b'\r');
     let content: &[u8] = if cr { &line[..line.len() - 1] } else { line };
 
@@ -122,7 +122,7 @@ fn patch_line(line: &[u8], host: &str, url: &str) -> Vec<u8> {
         Ok(s) => s,
         Err(_) => return line.to_vec(),
     };
-    match new_value(key_str, host, url) {
+    match new_value(key_str, idas, host, url) {
         Some(v) => {
 
             let mut o = Vec::with_capacity(content.len());
@@ -138,7 +138,7 @@ fn patch_line(line: &[u8], host: &str, url: &str) -> Vec<u8> {
     }
 }
 
-fn new_value(key: &str, host: &str, url: &str) -> Option<String> {
+fn new_value(key: &str, idas: u8, host: &str, url: &str) -> Option<String> {
     if key.starts_with("TAG_MATCH_SERVER_PORT_UDP_SEND") {
         Some("12353".to_string())
     } else if key.starts_with("TAG_MATCH_SERVER_PORT_UDP_RECV") {
@@ -156,6 +156,8 @@ fn new_value(key: &str, host: &str, url: &str) -> Option<String> {
         Some("10000".to_string())
     } else if key.starts_with("EVENT_SERVER_PORT_TCP") {
         Some("10000".to_string())
+    } else if key.starts_with("SCREENSHOT_SERVER_PORT_TCP") && idas >= 5 {
+        Some("10004".to_string())
     } else if key.starts_with("ADV_NEWS_SERVER_URL") {
         Some(url.to_string())
     } else {
@@ -196,6 +198,7 @@ mod tests {
          EVENT_SERVER_ADDR_1     = 203.179.83.139\n\
          SCREENSHOT_SERVER_ADDR_2 = a\n\
          SCREENSHOT_SERVER_ADDR_2 = b\n\
+         SCREENSHOT_SERVER_PORT_TCP_2 = 10005\n\
          MATCH_SERVER_PORT_TCP_0   = 7766\n\
          MATCH_SERVER_PORT_TCP_15  = 7766\n\
          MATCH_SERVER_PORT_UDP_SEND_8 = 12354\n\
@@ -229,6 +232,7 @@ mod tests {
         assert!(s.contains("MATCH_SERVER_PORT_UDP_RECV_8 = 12354"));
         assert!(s.contains("USERDB_SERVER_PORT_TCP_5  = 10000"));
         assert!(s.contains("EVENT_SERVER_PORT_TCP_5   = 10000"));
+        assert!(s.contains("SCREENSHOT_SERVER_PORT_TCP_2 = 10004"));
 
         assert!(s.contains("ADV_NEWS_SERVER_URL_0 = http://sdgt.arcadehub.xyz:8086/idas5/news/news50.txt"));
     }
@@ -267,6 +271,13 @@ mod tests {
         assert!(!supports(Some("SBZZ")));
         assert!(!supports(None));
         assert!(!supports(Some("UNKNOWN")));
+    }
+
+    #[test]
+    fn screenshot_port_not_touched_on_idas4() {
+        let out = patch_bytes(&sample(), 4, H);
+        let s = String::from_utf8(out).unwrap();
+        assert!(s.contains("SCREENSHOT_SERVER_PORT_TCP_2 = 10005"));
     }
 
     #[test]

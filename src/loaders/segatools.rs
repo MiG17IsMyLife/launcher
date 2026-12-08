@@ -352,6 +352,12 @@ pub fn render_segatools_ini_with_pcbid(
 
     let is_di_button = |n: u32| n < DPAD_CODE_BASE;
     if kind_lower.as_deref() == Some("dinput") {
+        if let Some(n) = dep.input.card_button.filter(|n| is_di_button(*n)) {
+            s.push("aime", "diScan", &n.to_string());
+            if let Some(v) = dep.input.wheel_device.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+                s.push("aime", "diDeviceName", v);
+            }
+        }
         if let Some(v) = dep.input.wheel_device.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
             s.push("dinput", "deviceName", v);
         }
@@ -390,6 +396,9 @@ pub fn render_segatools_ini_with_pcbid(
         }
         if let Some(n) = dep.input.shift_up.filter(|n| is_di_button(*n)) {
             s.push("dinput", "shiftUp", &n.to_string());
+        }
+        if let Some(n) = dep.input.coin_button.filter(|n| is_di_button(*n)) {
+            s.push("dinput", "coin", &n.to_string());
         }
         for (i, gear) in [
             dep.input.gear1_button,
@@ -1072,6 +1081,44 @@ mod tests {
         assert!(text.contains("start = 2"), "a real button number should be written as is");
         assert!(!text.contains("up = "), "D-pad pseudo codes should not be written to dinput");
         assert!(!text.contains("left = "), "D-pad pseudo codes should not be written to dinput");
+    }
+
+    #[test]
+    fn dinput_coin_and_card_scan_written() {
+
+        let mut dep = snapshot();
+        dep.input.kind = Some("dinput".into());
+        dep.input.wheel_device = Some(" Wheel ".into());
+        dep.input.coin_button = Some(9);
+        dep.input.card_button = Some(10);
+        let text = render_segatools_ini(&dep, None);
+        let dinput = text.split("[dinput]").nth(1).expect("应存在 [dinput] 段");
+        assert!(dinput.contains("coin = 9"), "dinput 模式应写 coin：\n{text}");
+        assert!(
+            text.contains("diScan = 10"),
+            "dinput 刷卡键写 [aime] diScan：\n{text}"
+        );
+        assert!(
+            text.contains("diDeviceName = Wheel"),
+            "diScan 所用方向盘设备名应 trim：\n{text}"
+        );
+    }
+
+    #[test]
+    fn dinput_card_scan_skipped_when_unset_or_dpad() {
+
+        let mut dep = snapshot();
+        dep.input.kind = Some("dinput".into());
+        dep.input.wheel_device = Some("Wheel".into());
+        dep.input.coin_button = Some(1002);
+        dep.input.card_button = Some(1001);
+        let text = render_segatools_ini(&dep, None);
+        assert!(!text.contains("coin = "), "十字键伪码 coin 不应写入：\n{text}");
+        assert!(!text.contains("diScan"), "十字键伪码 diScan 不应写入：\n{text}");
+        assert!(
+            !text.contains("diDeviceName"),
+            "无 diScan 不写设备名：\n{text}"
+        );
     }
 
     #[test]

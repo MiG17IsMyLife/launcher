@@ -1316,12 +1316,12 @@ mod tests {
 
         let mut rec2 = rec.clone();
         rec2.serverbox = Some("C:/sb/server.exe".into());
-        rec2.reader = Some("C:/g/picodaemon.exe".into());
+        rec2.reader = Some("C:/g/picoemu.exe".into());
         let json2 = serde_json::to_string(&rec2).unwrap();
         assert!(json2.contains("serverbox"));
         let back: GameRecord = serde_json::from_str(&json2).expect("the configured record should read back");
         assert_eq!(back.serverbox.as_deref(), Some("C:/sb/server.exe"));
-        assert_eq!(back.reader.as_deref(), Some("C:/g/picodaemon.exe"));
+        assert_eq!(back.reader.as_deref(), Some("C:/g/picoemu.exe"));
     }
 
     #[test]

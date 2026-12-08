@@ -1,9 +1,8 @@
 //! Initial D Arcade Stage 4 / 5 (Lindbergh), run by kitten.
 //!
 //! Launching one:
-//! 1. put picodaemon and the Cg runtime into the game folder and write the reader's settings;
-//! 2. copy kitten's files into the game folder and write `kitten\config.ini` (and
-//!    `mice\config.ini`, which the reader reads);
+//! 1. put picoemu and the Cg runtime into the game folder and write the reader's settings;
+//! 2. copy kitten's files into the game folder and write `kitten\config.ini`;
 //! 3. rewrite `initialD.ini` for the server;
 //! 4. start the reader, then `kitten.exe -b <game file>`.
 

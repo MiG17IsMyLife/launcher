@@ -387,9 +387,6 @@ impl Component for Launcher {
             Message::AutoCheckTick
         });
 
-        if launcher.vpn.config_path.is_some() {
-            launcher.start_vpn_connect(context);
-        }
         launcher
     }
 
@@ -625,7 +622,6 @@ impl Component for Launcher {
             nav_item("games", &t!("nav.games"), Symbol::Play),
             nav_item("room", &t!("nav.in_store_battles"), Symbol::Shop),
             nav_item("network", &t!("nav.network"), Symbol::Globe),
-            nav_item("vpn", &t!("nav.vpn"), Symbol::Permissions),
             nav_item("settings", &t!("nav.settings"), Symbol::Repair),
         ];
 
@@ -1511,14 +1507,6 @@ impl Launcher {
             ServerState::Offline => Color::argb(255, 0xFF, 0x99, 0xA4),
             ServerState::Unknown => Color::argb(255, 0x9E, 0x9E, 0x9E),
         };
-        let vpn_color = match self.vpn_status {
-            VpnStatus::NotConfigured => Color::argb(255, 0x9E, 0x9E, 0x9E),
-            VpnStatus::Disconnected => Color::argb(255, 0xFF, 0x99, 0xA4),
-            VpnStatus::Connecting => Color::argb(255, 0x9E, 0x9E, 0x9E),
-            VpnStatus::Connected => Color::argb(255, 0x6C, 0xCB, 0x5F),
-            VpnStatus::Failed => Color::argb(255, 0xFF, 0x99, 0xA4),
-        };
-
         let (upd_color, upd_label) = {
             let s = self.update_shared.lock().unwrap();
             let mut checking = false;
@@ -1609,7 +1597,6 @@ impl Launcher {
                     .spacing(20.0)
                     .children((
                         item(&t!("app.server"), srv_color),
-                        item("VPN", vpn_color),
                         {
                             let (room_color, room_label) = match &self.room_status {
                                 RoomStatus::Idle => (Color::argb(255, 0x9E, 0x9E, 0x9E), t!("app.room")),

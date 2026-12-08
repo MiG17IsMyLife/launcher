@@ -68,7 +68,6 @@ detect:
 kitten:
   cannot_determine_game_directory: "无法确定游戏目录：%{game}"
   failed_to_create_kitten_config: "创建 kitten 配置目录失败（%{cfg_dir}）：%{error}"
-  failed_to_create_mice_config: "创建 mice 配置目录失败（%{mice_dir}）：%{error}"
 
 launch:
   kitten_exe_not_found: "未找到 kitten.exe，请将加载器放入启动器子目录（如 launcher\\tools\\kitten\\kitten.exe），或在设置中指定路径"
@@ -91,10 +90,10 @@ launch:
   serverbox_file_does_not_exist: "ServerBox 文件不存在：%{sb_path}"
   ultimate_asi_loader_is_not: "未安装 Ultimate-ASI-Loader 组件（%{path}），无法部署图形补丁；请先在设置页更新该组件"
   card_reader_file_does_not: "读卡器文件不存在：%{reader_path}"
-  mice_exe_not_found: "未找到 mice.exe，请将 mice 工具放入启动器子目录（如 launcher\\tools\\mice\\mice.exe），或在设置中指定路径"
   failed_to_create_card_reader: "创建读卡器配置目录失败（%{mice_dir}）：%{error}"
-  failed_to_start_card_reader: "启动读卡器失败（%{mice_exe}）：%{error}"
-  picodaemon_exe_not_found: "未找到 picodaemon.exe：%{src}\n（请将 picodaemon.exe 放入 tools/dependency/，随启动器打包附上）"
+  failed_to_write_reader_config: "写入读卡器配置失败（%{path}）：%{error}"
+  failed_to_start_card_reader: "启动读卡器失败（%{exe}）：%{error}"
+  picoemu_exe_not_found: "未找到 picoemu.exe：%{src}\n（请将 picoemu.exe 放入 tools/dependency/，随启动器打包附上）"
   failed_to_create_directory: "创建目录失败（%{dest}）：%{error}"
   failed_to_read_directory: "读取目录失败（%{src}）：%{error}"
   failed_to_read_directory_entry: "读取目录条目失败（%{src}）：%{error}"

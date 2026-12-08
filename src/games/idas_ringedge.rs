@@ -1,7 +1,7 @@
 //! Initial D Arcade Stage 6 / 7 / 8 (RingEdge), run by mice.
 //!
 //! Launching one:
-//! 1. put picodaemon into the game folder and write the reader's settings;
+//! 1. put picoemu into the game folder and write the reader's settings;
 //! 2. copy mice's files into the game folder and write `mice\config.ini` and `mice\idas.ini`;
 //! 3. rewrite `initialD.ini` for the server (D6 / D7; D8 has none);
 //! 4. put the graphics patch into the game and ServerBox folders (or take it out);
@@ -91,15 +91,13 @@ fn snapshot(input: &LaunchInput) -> mice::DeploySnapshot {
         coin: input.coin.clone(),
         graphics: input.graphics.clone(),
         input: input.input.clone(),
-        card: input.card.clone(),
         room: input.room.clone(),
     }
 }
 
-/// mice's settings for the ServerBox: no graphics settings (they are for the game only)
-/// and no card.
+/// mice's settings for the ServerBox: no graphics settings (they are for the game only).
 fn serverbox_snapshot(input: &LaunchInput) -> mice::DeploySnapshot {
-    mice::DeploySnapshot { graphics: GraphicsConfig::default(), card: None, ..snapshot(input) }
+    mice::DeploySnapshot { graphics: GraphicsConfig::default(), ..snapshot(input) }
 }
 
 /// Copies mice into `dir` and writes its configs for `target`; returns the mice.exe that
@@ -126,20 +124,18 @@ mod tests {
     use crate::storage::Loader;
 
     #[test]
-    fn game_gets_the_settings_and_card() {
+    fn game_gets_the_settings() {
         let input = test_input::input(Loader::Mice, Some("SBZZ"));
         let snap = snapshot(&input);
         assert_eq!(snap.net, input.net);
-        assert_eq!(snap.card, input.card);
         assert!(mice::render_config(&snap, mice::MiceTarget::Game).contains("[window]"));
         assert!(mice::render_idas(&snap).contains("render_scale"));
     }
 
     #[test]
-    fn serverbox_gets_no_graphics_and_no_card() {
+    fn serverbox_gets_no_graphics() {
         let input = test_input::input(Loader::Mice, Some("SBZZ"));
         let snap = serverbox_snapshot(&input);
-        assert_eq!(snap.card, None);
         let cfg = mice::render_config(&snap, mice::MiceTarget::ServerBox);
         assert!(!cfg.contains("[window]"), "the ServerBox config.ini should have no [window] section:\n{cfg}");
         assert!(!cfg.contains("windowed"), "the windowed key should not be written:\n{cfg}");
