@@ -35,6 +35,15 @@ fn shared_session() -> Result<*mut core::ffi::c_void, String> {
 
 pub const DEFAULT_DIRECTORY: &str = "https://dnet.arcadehub.xyz/roomapi";
 
+fn resolve_ipv4(host: &str, port: u16) -> Option<String> {
+    use std::net::ToSocketAddrs;
+    (host, port)
+        .to_socket_addrs()
+        .ok()?
+        .find(|a| a.is_ipv4())
+        .map(|a| a.ip().to_string())
+}
+
 #[derive(Clone, Debug)]
 pub struct RoomDirClient {
     base: String,
@@ -141,7 +150,8 @@ impl RoomDirClient {
             WINHTTP_ADDREQ_FLAG_ADD,
             WINHTTP_FLAG_SECURE,
             WINHTTP_OPEN_REQUEST_FLAGS, WINHTTP_OPTION_REDIRECT_POLICY,
-            WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS, WINHTTP_OPTION_SECURITY_FLAGS,
+            WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS, WINHTTP_OPTION_RESOLUTION_HOSTNAME,
+            WINHTTP_OPTION_SECURITY_FLAGS,
             WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
         };
         let url = self.url(path);
@@ -196,6 +206,15 @@ impl RoomDirClient {
             );
             let sec: u32 = SECURITY_FLAG_IGNORE_CERT_CN_INVALID;
             let _ = WinHttpSetOption(Some(request), WINHTTP_OPTION_SECURITY_FLAGS, Some(&sec.to_ne_bytes()));
+
+            if let Some(ip) = resolve_ipv4(&host, port) {
+                let ip_w = crate::win_util::to_wide_null(&ip);
+                let mut bytes = Vec::with_capacity(ip_w.len() * 2);
+                for w in &ip_w {
+                    bytes.extend_from_slice(&w.to_ne_bytes());
+                }
+                let _ = WinHttpSetOption(Some(request), WINHTTP_OPTION_RESOLUTION_HOSTNAME, Some(&bytes));
+            }
 
             let result = (|| -> Result<(), String> {
 
